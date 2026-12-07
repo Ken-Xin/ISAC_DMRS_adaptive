@@ -12,11 +12,6 @@
 
 ## 未着手
 
-### 1. 通信の基準を作る
-
-- [ ] **MATLABの実行環境を確認する。** 開発に使う環境でMATLABが起動し、5G Toolboxの `nrOFDMModulate` と `nrOFDMDemodulate` を呼べれば完了。
-- [ ] **UWICOREの標準条件を1点動かす。** 使用版と実行条件を記録し、標準チャネルでPSSCHを復号してTB CRCとBLERを出せれば完了。
-
 ### 2. A1で通信とセンシングを接続する
 
 - [ ] **A1の配置を決める**（`buildScenario.m`）。両車と停止歩行者の座標、速度、反射強度を設定し、歩行者の有無を切り替えられれば完了。座標から期待される超過遅延も記録する。
@@ -38,5 +33,10 @@
 - [ ] **DM-RS適応の候補を整理する。** 通信と検出の目標を満たす最小のDM-RS数を条件ごとに記録し、目標を満たす候補がない条件も示せれば完了。
 
 ## 完了
+
+### 1. 通信の基準を作る
+
+- [x] **MATLABの実行環境を確認した。** MATLAB R2026b、5G Toolbox 26.2でOFDM変復調の往復を実行し、最大誤差は5.38×10⁻¹⁷だった。
+- [x] **UWICOREの標準条件を1点動かした。** Highway-LOS、383 Hz、MCS 10、SCS 30 kHz、DM-RS 3、SNR 8 dB。200 TB中8件のCRCエラーでTB-BLERは0.04。スロット別CRCの集計と一致した。実行時にDelaySpread設定がこのチャネル構成では無関係という警告が出た。[結果](results/communication-baseline/summary.json)・[CRC](results/communication-baseline/crc.csv)
 
 - [ ] **実験1の設計を文書化した。** 実験条件、受信処理の流れ、ファイル構成をREADMEに記載済み。

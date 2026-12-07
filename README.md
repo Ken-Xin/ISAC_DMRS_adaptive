@@ -1,5 +1,7 @@
 # DM-RSアダプティブ 
 
+[タスクボード](TASKS.md) · [実装の確認表](VERIFICATION.md)
+
 NR-V2X sidelinkのPSSCH DM-RSを2・3・4シンボルに変え、同じ受信波形で**通信のBLER**と**バイスタティックセンシングによる歩行者検出率**を比較する。車間の相対速度と周辺物体の反射によって、必要なDM-RS数がどう変わるかを調べる。
 
 **実装状況**　設計段階。以下のMATLABファイル名と実行手順は実装予定。
@@ -37,6 +39,7 @@ flowchart TD
 
 | ファイル・ディレクトリ | 役割 |
 | --- | --- |
+| `runCommunicationBaseline.m` | タスク1の実行入口。5G ToolboxのOFDM変復調を確認し、UWICOREの標準チャネルで通信のCRCとBLERを測る。実験シナリオA1〜C3の評価に先立つ動作確認に使う。 |
 | `runExperiment.m` | 実行入口。シナリオ、DM-RS数、SNR、速度、乱数シード、試行番号を設定する。 |
 | `buildScenario.m` | シナリオIDから両車・歩行者・散乱点の位置、軌跡、反射強度を組み立てる。 |
 | `runLink.m` | UWICOREと5G Toolboxを使い、送信波形生成、チャネルの適用、同期・OFDM復調、通信復号を接続する。受信グリッドとCRC結果を返す。 |
@@ -54,6 +57,27 @@ flowchart TD
 ## 環境と検証順序
 
 MATLAB、5G Toolbox、UWICOREのNR-V2X sidelinkリンクレベルシミュレータを使用する。初期版の道路チャネルはMATLABで実装する。Phased Array System Toolboxを利用できる場合は、`phased.ScatteringMIMOChannel` で同じ入出力を構成できる。
+
+### 通信の基準点を再現する
+
+UWICOREを初めて用意する場合は、このフォルダで以下を実行する。
+
+```bash
+git clone https://github.com/uwicore/NR-V2X-SL-LinkLevelSimulator.git vendor/uwicore
+git -C vendor/uwicore checkout --detach 8c2f55fd0c86878d15b97d9255b8dd3bab725e1a
+```
+
+5G Toolboxを追加したMATLABでこのフォルダを開き、`runCommunicationBaseline` を実行する。OFDM変復調の往復を確認してから、UWICOREのHighway-LOSチャネルで1条件を実行する。
+
+| 条件 | 基準点 |
+| --- | --- |
+| 最大ドップラー | 383 Hz（UWICOREのRunnerで約70 km/hに対応） |
+| PSSCH | MCS 10、SCS 30 kHz、DM-RS 3シンボル、4サブチャネル |
+| SNR・試行 | 8 dB、20フレーム、乱数シード0 |
+
+実行が完了すると、`results/communication-baseline/crc.csv` にスロットごとのTB CRC結果、`summary.json` に実行条件とTB-BLERが保存される。基準点は動作確認のために選んだ条件で、A1の道路モデルは次のタスクで接続する。
+
+### 実験全体の検証順序
 
 1. UWICOREの標準チャネルで、代表条件のBLERを確認する。
 2. A1の1試行を通し、CRC結果と遅延プロファイルを出す。歩行者反射のピークを、車両と歩行者の配置から計算した超過遅延と照合する。

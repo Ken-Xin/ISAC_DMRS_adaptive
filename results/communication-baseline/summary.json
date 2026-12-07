@@ -1,0 +1,19 @@
+{
+  "matlabRelease": "2026b",
+  "toolboxVersion": "26.2",
+  "ofdmMaxError": 5.378076550802744E-17,
+  "uwicoreRevision": "8c2f55fd0c86878d15b97d9255b8dd3bab725e1a",
+  "channel": "Highway-LOS",
+  "dopplerHz": 383,
+  "mcsIndex": 10,
+  "scsKHz": 30,
+  "dmrsSymbols": 3,
+  "subchannels": 4,
+  "snrDb": 8,
+  "frames": 20,
+  "seed": 0,
+  "transportBlockBits": 12040,
+  "transportBlocks": 200,
+  "crcFailures": 8,
+  "tbBler": 0.04
+}
