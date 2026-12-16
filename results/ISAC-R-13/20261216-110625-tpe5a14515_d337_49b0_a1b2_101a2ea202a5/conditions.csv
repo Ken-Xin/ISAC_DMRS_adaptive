@@ -1,6 +1,6 @@
 scene,labels,layout,speed,link,mono,background,snrDB,dmrs,rb,rx,spacing,windows,methods,condition,status,reason
-A1,"A1",front,30,AB,0,full,10,2,40,4,1,"1,8,40,100",4,C000001,pending,
-A1,"A1",front,30,AB,0,full,10,3,40,4,1,"1,8,40,100",4,C000002,pending,
+A1,"A1",front,30,AB,0,full,10,2,40,4,1,"1,8,40,100",4,C000001,complete,
+A1,"A1",front,30,AB,0,full,10,3,40,4,1,"1,8,40,100",4,C000002,complete,
 A1,"A1",front,30,AB,0,full,10,4,40,4,1,"1,8,40,100",4,C000003,pending,
 A1,"A1",front,30,BA,0,full,10,2,40,4,1,"1,8,40,100",4,C000004,pending,
 A1,"A1",front,30,BA,0,full,10,3,40,4,1,"1,8,40,100",4,C000005,pending,

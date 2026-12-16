@@ -6,7 +6,7 @@ end
 function setupOnce(testCase)
 root = fileparts(fileparts(mfilename('fullpath')));
 testCase.TestData.oldPath = path;
-addpath(root,genpath(fullfile(root,'config')),genpath(fullfile(root,'src')));
+addpath(root,fullfile(root,'tests','reference'),genpath(fullfile(root,'config')),genpath(fullfile(root,'src')));
 end
 
 function teardownOnce(testCase)

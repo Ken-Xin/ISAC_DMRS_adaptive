@@ -7,7 +7,7 @@ arguments
     action (1,1) string {mustBeMember(action,["plan","run","resume","plot"])} = "plan"
     options = struct()
 end
-root = fileparts(mfilename('fullpath'));
+root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 oldPath = path;
 restore = onCleanup(@() path(oldPath));
 addpath(genpath(fullfile(root,'config')),genpath(fullfile(root,'src')));
@@ -31,7 +31,7 @@ end
 plan = experimentPlan(c);
 if action=="plan", return, end
 vendor = fullfile(root,'vendor','uwicore');
-assert(isfolder(vendor),'Install the UWICORE revision listed in README §1.');
+assert(isfolder(vendor),'Install the UWICORE revision listed in README.md.');
 versionID = gitInfo(vendor,'rev-parse HEAD');
 assert(versionID==c.release && gitInfo(vendor,'status --porcelain --untracked-files=no')=="", ...
     'UWICORE version or tracked files differ from the study baseline.');
@@ -107,14 +107,14 @@ manifest.status = "running";
 saveManifest(folder,manifest);
 save(fullfile(folder,'config.mat'),'c','manifest');
 % Retain exact local code, including untracked MATLAB sources.
-mkdir(fullfile(folder,'source'));
-for file = ["src","config","runExperiment.m"]
+mkdir(fullfile(folder,'source','tests','reference'));
+for file = ["src","config","tests/reference/runExperiment.m"]
     copyfile(fullfile(root,file),fullfile(folder,'source',file));
 end
 end
 
 function verifySources(root,folder)
-for sub = ["src","config","runExperiment.m"]
+for sub = ["src","config","tests/reference/runExperiment.m"]
     local = fullfile(root,sub);
     if isfolder(local)
         files = dir(fullfile(local,'**','*.m'));

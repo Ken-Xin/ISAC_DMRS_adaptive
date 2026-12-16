@@ -1,7 +1,7 @@
 function [comparison,directory] = compareStudies(folders,factor,filter)
 % Compare one varied factor across saved runs, using the same replicate IDs.
-% Example: compareStudies([dir4096 dir8192],"railN",struct('scene',"B2", ...
-%    'layout',"front",'link',"AB",'speed',30,'slots',40,'dmrs',3,'snrDB',10))
+% Example: compareStudies([job1 job2 job3],"rb",struct('scene',"A1", ...
+%    'layout',"front",'link',"AA",'speed',40,'slots',40,'dmrs',3,'snrDB',10))
 arguments
     folders (1,:) string
     factor (1,1) string

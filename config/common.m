@@ -1,5 +1,5 @@
 function c = common()
-% ISAC-R-13 §4.3. Provisional study settings are recorded in every manifest.
+% ISAC-R-13 §4.3. Shared physical parameters and receiver settings.
 c.light = 299792458;
 c.fc = 5.9e9;
 c.lambda = c.light/c.fc;

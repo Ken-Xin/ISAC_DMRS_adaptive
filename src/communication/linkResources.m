@@ -1,5 +1,5 @@
 function r = linkResources(q,c)
-% UWICORE release pinned by runExperiment. Prepare one grid mask per condition.
+% UWICORE release pinned in config/common.m. Prepare one grid mask per condition.
 r.carrier = nrCarrierConfig('NSizeGrid',q.rb,'SubcarrierSpacing',c.scsHz/1e3, ...
     'CyclicPrefix','normal','NCellID',0);
 p.SubchannelSize = 10;
