@@ -13,6 +13,17 @@ function teardownOnce(testCase)
 path(testCase.TestData.oldPath);
 end
 
+function testDecodeLinkRecord(t)
+tx = struct('slot',0,'time',0,'seed',1,'tbs',80,'dataRE',100,'coded',200);
+for count = [12 24]
+    r.pilot = (1:count).';
+    row = decodeLink(zeros(12,14,4),r,tx);
+    verifyEqual(t,row.pilotRE,count);
+    verifyTrue(t,row.tbFail);
+    verifyEqual(t,row.delivered,0);
+end
+end
+
 function testCounts(t)
 p = runExperiment("plan");
 verifyEqual(t,height(p),420);

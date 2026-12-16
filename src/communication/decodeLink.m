@@ -9,7 +9,7 @@ if ~any(grid(:))
 else
     [bad1,bad2,badTB] = decodeGrid(grid,r,tx);
 end
-row = record(tx,bad1,bad2,badTB);
+row = record(tx,r,bad1,bad2,badTB);
 end
 
 function [bad1,bad2,badTB] = decodeGrid(grid,r,tx)
@@ -29,7 +29,7 @@ decoder.TransportBlockLength = tx.tbs;
 [~,badTB] = decoder(tbLLR,r.p.Modulation,1,0,0);
 end
 
-function row = record(tx,bad1,bad2,badTB)
+function row = record(tx,r,bad1,bad2,badTB)
 row.slot = tx.slot;
 row.time = tx.time;
 row.bitSeed = tx.seed;
