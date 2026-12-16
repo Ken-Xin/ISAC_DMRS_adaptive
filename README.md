@@ -1,8 +1,8 @@
 # 実験1 ｜ NR-V2Xで通信しながら歩行者の反射を検出する
 
-[ISAC-R-13（Notion）](https://app.notion.com/p/4248fd2101d680608c7fe015735ca2cb) · [既存タスク](TASKS.md) · [実装の確認表](VERIFICATION.md)
+[ISAC-R-13（Notion）](https://app.notion.com/p/4248fd2101d680608c7fe015735ca2cb) · [数式とコードの対応](MODEL_GUIDE.md) · [手動チェックリスト](MANUAL_CHECKLIST.md)
 
-**実装前の設計書 · 2026-12-16 · A〜G**
+**A〜Gの実装と実験設計 · 2026-12-16 · コード作成済み／実行検証前**
 
 
 
@@ -14,7 +14,7 @@
 | 今動くもの・最初の作業 | [1. 現状](#status) · [2. 実験順序](#plan) |
 | 車や人をどこに置くか・何通り試すか | [3. 全場面の条件](#scenes) · [4. 条件数と波形](#matrix) |
 | 何を変え、どのグラフで比較するか | [4.3 変えるパラメータ](#parameters) · [9.1 グラフの自動生成](#plots) |
-| MATLABの設計と物理モデル | [5. 入出力と処理順](#pipeline) · [6. 伝搬](#channel) · [7. 検出](#detect) |
+| MATLABの設計と物理モデル | [5. ディレクトリ構成](#pipeline) · [UWICOREの処理フロー](#uwicore-flow) · [6. 伝搬](#channel) · [7. 検出](#detect) |
 | 評価の出し方・実装後の確認 | [8. 評価](#metrics) · [9. 保存と図表](#outputs) · [10. 検証](#checks) · [11. 出典](#sources) |
 
 正式な実験条件はNotionの第3章（場面・対照）、第4章（実験設計）、第5章（数式・評価）、第10章（出典）を参照する。結果には実行した設定を保存し、後でページが更新されても同じ条件を復元できるようにする。
@@ -27,7 +27,25 @@
 | --- | --- | --- |
 | [runCommunicationBaseline.m](runCommunicationBaseline.m) | 5G ToolboxのOFDM往復とUWICORE標準Highway-LOSのTB復号 | 標準チャネル1条件。A〜Gの成績には含めない |
 | `runSensingPilotStudy.m` | 旧A1・A2・B1〜3・C1〜3のパイロット応答、経路差、相関、遅延方向LSで残る電力 | ローカルにある試作。2次元・道路x軸の直線アレイ・背景1点・理想同期・雑音なし。真値を使う診断専用 |
-| `runExperiment.m`、`config/`、`src/`、`tests/` の設計 | 以下の本実験の実装先。既存の2本は比較用に残す | 新しい実験入口や関数は未実装。空のディレクトリはGitに残らない |
+| [runExperiment.m](runExperiment.m) | 条件一覧、送受信、校正と採点、再開、作図 | A〜Gの新規コード。動作確認はこれから行う |
+| [compareStudies.m](compareStudies.m) | 保存済みの複数実行から、1要因の差・ペア差の区間と図を生成 | 走行IDと比較条件の一致が必要 |
+| [tests/testDesign.m](tests/testDesign.m) | 条件数、幾何、遮蔽、投影・スコアの照合用 | 未実行。期待値は第10節参照 |
+
+**入口の使い分け**　MATLABの現在のフォルダを実験1にする。引数なしでは条件を列挙する。
+
+```matlab
+plan = runExperiment("plan");            % 条件一覧のみ
+opts = struct('scenes',"A1",'layouts',"front",'links',"AB",'speeds',30, ...
+    'windows',1,'snrDB',10,'nCalibration',2,'nEvaluation',1);
+smallPlan = runExperiment("plan",opts);
+% 以下は実験開始後に必要な行だけ実行
+% [~,folder] = runExperiment("run",opts);
+% runExperiment("resume",folder);
+% runExperiment("plot",folder);
+% report = runtests("tests/testDesign.m");
+```
+
+上の少数試行は接続確認用。全受信条件の主比較は `opts = struct('dmrs',[2 3 4],'windows',[1 8 40 100])` で指定する。時系列には `opts.timeline = true` を指定する。設定項目と追加対照の例は [MODEL_GUIDE.md](MODEL_GUIDE.md) を参照。
 
 ### 1.1 環境
 
@@ -44,7 +62,7 @@ git -C vendor/uwicore checkout --detach 8c2f55fd0c86878d15b97d9255b8dd3bab725e1a
 
 MATLABでこのフォルダを開き、必要な方の関数名を実行する。**再実行すると同名の出力が上書きされる。**
 
-- `runCommunicationBaseline` の保存条件は最大ドップラー383 Hz、SCS 30 kHz、MCS 10、DM-RS 3、4サブチャネル、SNR 8 dB、`NFrames=20`、seed 0。[summary.json](results/communication-baseline/summary.json) と [crc.csv](results/communication-baseline/crc.csv) にはOFDM最大誤差5.38×10⁻¹⁷、TBS 12,040 bit、8 / 200 TB失敗、BLER 0.04の記録がある。`DelaySpread` 警告の確認は [VERIFICATION.md](VERIFICATION.md) に残す。標準条件は[公開BLER](https://uwicore.umh.es/NRV2XSL-LinkLevel.html)と条件を合わせて照合する。
+- `runCommunicationBaseline` の保存条件は最大ドップラー383 Hz、SCS 30 kHz、MCS 10、DM-RS 3、4サブチャネル、SNR 8 dB、`NFrames=20`、seed 0。[summary.json](results/communication-baseline/summary.json) と [crc.csv](results/communication-baseline/crc.csv) にはOFDM最大誤差5.38×10⁻¹⁷、TBS 12,040 bit、8 / 200 TB失敗、BLER 0.04の記録がある。`DelaySpread` 警告の確認は [手動チェックリスト](MANUAL_CHECKLIST.md) に残す。標準条件は[公開BLER](https://uwicore.umh.es/NRV2XSL-LinkLevel.html)と条件を合わせて照合する。
 - `runSensingPilotStudy` は `results/sensing-pilot-study/diagnostics.csv` を生成する設計。8場面 × 符号付き速度差9値（送信車−受信車、−60／−30／0／10／20／30／45／60／80 km/h）× DM-RS 3条件 × 窓長4条件 × 受信1／2／4本 = 2,592行が期待値。試作のPは (20,15)、RCSは−10 dBsm。旧版の検算時だけこの設定を使う。
 
 **時間の注意**　固定版の通常実行時の `NSlots` は `NFrames × SlotsPerFrame ÷ SlotsPerSubframe` で、上記の出力は200 TB。新実験ではスロット番号・送信時刻・無送信区間を記録し、その実時間で実効スループットを計算する。基準点のフレーム設定値だけから経過時間を推定しない。
@@ -204,26 +222,76 @@ MATLABでこのフォルダを開き、必要な方の関数名を実行する�
 
 ## 5. MATLABの実装設計
 
-```mermaid
-flowchart TD
-    A["場面と実行条件"] --> B["車・歩行者・反射面の時系列"]
-    A --> C["送信波形とDM-RSを生成"]
-    B --> D["距離・位相・反射強度・遮蔽"]
-    C --> E["経路を合成し雑音を一度加える"]
-    D --> E
-    E --> F["同期とOFDM復調"]
-    F --> G["通信復号とTB CRC"]
-    F --> H["DM-RSの観測と直達波抑圧"]
-    C -->|"既知の配置と系列"| H
-    H --> I["共通の検出器で候補を出す"]
-    D -.->|"評価専用の真値"| J["対応付けと集計"]
-    G --> J
-    I --> J
-    J --> K["指標と描画用データを保存"]
-    K --> L["比較グラフを自動生成"]
+**ディレクトリ構成**　実験1のルートを起点に、既存の試作とA〜Gの実装先を示す。`runExperiment.m` が条件を選び、`src/runLink.m` が1試行の送受信を進める。
+
+```text
+実験１コード/
+├── README.md
+├── runCommunicationBaseline.m       既存の通信基準試験
+├── runSensingPilotStudy.m           既存のセンシング試作
+├── runExperiment.m                  A〜Gの実行入口
+├── config/
+│   ├── common.m                     共通の波形・受信・試行条件
+│   └── scenarios/                   A.m〜G.m に配置と動作を定義
+├── vendor/
+│   └── uwicore/                     取得済みの固定版（第1.1節）
+├── src/                             本実験の処理
+│   ├── runLink.m                     1試行の進行とスロット間の状態管理
+│   ├── scenario/                    buildScenario.m
+│   ├── communication/               UWICOREと5G Toolboxを呼ぶ処理
+│   │   ├── scheduleResources.m      送信時刻と割当
+│   │   ├── generateTx.m             送信波形と既知のDM-RS情報
+│   │   ├── receiveGrid.m            同期とOFDM復調
+│   │   └── decodeLink.m             通信復号とCRC判定
+│   ├── channel/                     tracePaths.m、applyChannel.m
+│   ├── sensing/                     scorePedestrian.m
+│   ├── evaluation/                  evaluateResults.m
+│   └── visualization/               generateAllFigures.m、各描画関数（第9.2節）
+├── tests/                           第10節の検証用
+└── results/
+    ├── communication-baseline/      既存の通信基準試験の結果
+    └── ISAC-R-13/<run_id>/         本実験の設定・集計表・真値（第9節）
+        ├── examples/                代表試行の波形とマップ
+        └── figures/<figure_set_id>/ 図と出力一覧
 ```
 
-| 順番 | MATLABの実装先（予定） | 入力から出力まで |
+<a id="uwicore-flow"></a>
+
+**UWICOREを使う箇所と信号の流れ**
+
+既存の `runCommunicationBaseline.m` はUWICOREの標準Highway-LOSチャネルで送信からTB復号までを実行する。下図はA〜Gの処理順。青はUWICOREの処理、緑は5G Toolboxの関数、橙は本研究で実装する処理を表す。
+
+```mermaid
+flowchart TD
+    A["自作｜場面・送信条件を設定"] --> B["UWICORE｜TB・SCIを符号化<br/>PSCCH・PSSCH・DM-RSを配置"]
+    B --> C["5G Toolbox｜OFDM変調<br/>nrOFDMModulate"]
+    A --> D["自作｜車・歩行者の移動と反射経路"]
+    C -->|送信I/Q| E["自作｜直達波・反射波を合成<br/>受信枝ごとにAWGNを1回加算"]
+    D --> E
+    E -->|同期後の受信I/Q| F["5G Toolbox｜OFDM復調<br/>nrOFDMDemodulate"]
+    F -->|抑圧前の受信グリッド| G["5G Toolbox｜チャネル推定・等化<br/>nrChannelEstimate・nrEqualizeMMSE"]
+    G --> H["UWICORE｜SCI復号・PSSCHの軟判定<br/>nrPSSCHDecode"]
+    H --> M["5G Toolbox｜TB復号とCRC判定<br/>nrULSCHDecoder"]
+    F -->|同じグリッドのDM-RS| I["自作｜協力観測で直達波抑圧を4方式比較<br/>単独観測は1回評価"]
+    B -.->|既知のDM-RS配置と系列| I
+    I --> J["自作｜歩行者候補を検出"]
+    D -.->|評価用の真値| K["自作｜対応付け・指標集計・保存"]
+    M -->|TBごとの成否と情報量| K
+    J --> K
+    K --> L["自作｜比較グラフを生成"]
+    classDef uw fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef toolbox fill:#dcfce7,stroke:#15803d,color:#14532d
+    classDef own fill:#ffedd5,stroke:#c2410c,color:#431407
+    class B,H uw
+    class C,F,G,M toolbox
+    class A,D,E,I,J,K,L own
+```
+
+固定版の [NRV2XSL-LinkLevelSimulator.m](https://github.com/uwicore/NR-V2X-SL-LinkLevelSimulator/blob/8c2f55fd0c86878d15b97d9255b8dd3bab725e1a/NRV2XSL-LinkLevelSimulator.m) では、送信側で `nrPSSCH` と `nrPSSCHDMRS` を呼ぶ（458・462行）。本実験ではOFDM変調（500行）と復調（551行）の間にある標準チャネル（509行）と雑音付加を `applyChannel.m` に置き換える。通信側は `nrPSSCHDecode`（614行）が出す軟判定値を使い、5G Toolboxの `nrULSCHDecoder`（307行）を `decodeSLSCHLocal` として呼び、TBを復号する。センシング側は通信の復号に失敗した窓も評価する。
+
+**処理ごとの実装先**
+
+| 順番 | MATLABの実装先 | 入力から出力まで |
 | --- | --- | --- |
 | 準備 | `runExperiment.m`、`config/common.m`、`config/scenarios/A.m`〜`G.m` | 共通条件と場面の上書きから実行一覧を作る。条件ID、試行ID、乱数、校正用か評価用かを確定 |
 | 1 | `src/scenario/buildScenario.m` | 座標・速度・時刻から車体位置、向き、アンテナ位置、P、背景の軌跡を作る |
@@ -370,57 +438,59 @@ C・Fでは対象車だけに対応しPには対応しない報告があった�
 
 ## 9. 結果の保存と可視化
 
-**保存先の案**　`results/ISAC-R-13/<run_id>/` に実行単位で保存する。旧試作・標準通信の出力は上書きしない。条件IDは比較対象、走行IDは乱数と軌跡の対応、窓IDは開始・終了スロットを識別する。送受信方向とP有無は別列に残す。
+**保存先**　`results/ISAC-R-13/<run_id>/` に実行単位で保存する。旧試作・標準通信の出力は上書きしない。条件IDは比較対象、走行IDは乱数と軌跡の対応、窓IDは開始・終了スロットを識別する。送受信方向とP有無は別列に残す。
+
+実行直下に設定・条件表・集計表・ソースの写し・図を置く。個別のCSVと代表例は `C000001/` など受信条件ごとのフォルダに保存する。`completed.mat` で完了を判定し、再開時に未完了の条件を先頭から計算し直す。作業中の一時フォルダは集計対象から除外する。
 
 | 記録 | 1行または1ファイルの単位 | 最小限の内容 |
 | --- | --- | --- |
 | `manifest.json` | 実行 | 実験段階、設定版・コード版とローカル差分、UWICORE・MATLAB・Toolbox版、条件範囲、単位、試行数、シード生成規則 |
-| `conditions.csv` | 条件 | 場面・時点、配置、速度、観測車と送信車、背景と遮蔽、P有無、アンテナ、SNRの基準、波形、窓長、採否と除外理由 |
-| `truth.mat` | 走行・時刻・経路・素子 | 位置、向き、可視面、遅延、ドップラー、利得、遮蔽、散乱乱数。検出器から隔離する |
+| `conditions.csv` | 条件 | 場面、配置、速度、送受信方向、背景、アンテナ、基準SNR、波形、窓長、処理状態と失敗理由。P有無は窓別に記録 |
+| `examples/<run>/truth.mat`・`window-*.mat` | 代表走行・先頭窓 | 軌跡と散乱乱数、窓中央での素子別可視面、遅延、ドップラー、利得、遮蔽。検出器から隔離する |
 | `communication.csv` | 送信TB | 走行と波形ID、時刻、TBS、データ・パイロットRE数、実効符号化率、SCIとTBの成否、配信情報量 |
 | `thresholds.csv` | 校正条件 | 校正ID、使用走行、方式、探索範囲、窓長、分位点、しきい値、窓単位か走行単位か |
 | `windows.csv`・`candidates.csv` | 窓×方式、候補1件 | 窓の実時刻、DM-RS時刻差、同期成否、最大スコア、候補数、各候補の遅延・周波数・方向・スコア。候補0件の窓も残す |
-| `evaluation.csv`・`summary.csv` | 評価窓／走行、集計条件 | 対応付け、真値との差、判別不能、成分別電力、初検出時刻、分母・分子、推定値、信頼区間 |
-| `figures/`・`examples/` | 比較図と再現例 | 代表的な成功・失敗のI/Q、DM-RS位置、処理前後マップ、描画条件、処理時間、最大メモリ |
+| `evaluation.csv`・`drives.csv`・`summary.csv` | 評価窓／走行、集計条件 | 対応付け、真値との差、判別不能、成分別電力、初検出時刻、分母・分子、推定値、信頼区間 |
+| `figures/`・`examples/` | 比較図と再現例 | Pあり・なし各1走行目の先頭I/Q、DM-RS、各窓長の先頭マップ。経過時間は集計表に記録。ピークメモリは実行時に別途測定 |
 
 長い走行は時刻を分けて処理し、全走行の全区間波形を常時保存しない。代表波形と再生成用の設定・乱数を残す。再開時は実行済みIDを確認し、同じTBや重なる窓を独立した試行として水増ししない。
 
-各図に設定ID、送受信方向、窓長、単位、評価件数、実測誤警報率を添える。方式間の差には95%信頼区間を示す。数値下限・対象外・未実施を0に置き換えない。スコアマップでは検出時の候補と評価用に後から重ねた正解を区別する。
+図と出力一覧で条件ID、送受信方向、窓長、単位、評価件数、実測誤警報率を確認する。方式間の差には95%信頼区間を示す。数値下限・対象外・未実施を0に置き換えない。スコアマップでは検出時の候補と評価用に後から重ねた正解を区別する。
 
 <a id="plots"></a>
 
-### 9.1 グラフの自動生成と再描画（実装予定）
+### 9.1 グラフの自動生成と再描画
 
 実験の集計が終わったら、`runExperiment.m` が `src/visualization/generateAllFigures.m` を呼び出す。描画だけをやり直す場合は、同じ関数に保存済みの実行フォルダと描画設定を渡す。色・軸・凡例・比較対象を変えても、受信波形の生成、通信復号、しきい値の校正を繰り返さずに済むようにする。
 
-- **入力**　`manifest.json` と `conditions.csv` で条件を選び、`summary.csv` の集計値と信頼区間を使う。時系列やマップは以下の明細を読む。条件ID、走行ID、波形ID、窓ID、受信方式、校正IDで対応を確認する。
+- **入力**　`config.mat` と `summary.csv` で条件を選び、`summary.csv` の集計値と信頼区間を使う。時系列やマップは以下の明細を読む。条件ID、走行ID、波形ID、窓ID、受信方式、校正IDで対応を確認する。
 - **出力**　`figures/<figure_set_id>/` に同じ図をPNG（確認用）、PDF（論文用、線と文字はベクター）、FIG（MATLAB編集用）で保存する。描画設定を変えたら別のフォルダに保存する。
 - **再現記録**　`figure_index.csv` に図名、元の実行ID、対象条件、軸・単位、集計方法、入力ファイル、出力先を記録する。必要なデータがない図は理由を残してスキップし、他の図は生成する。
 
 ### 9.2 生成するグラフと対応する関数
 
-各関数は `src/visualization/` に置く。第8.3節の場面別の比較を次の図に落とし込む。横軸と凡例に指定していない条件は固定し、異なる場合は図を分ける。各図に試行数と単位を示し、割合には95%信頼区間を付ける。
+各関数は `src/visualization/` に置く。第8.3節の場面別の比較を次の図に落とし込む。横軸と凡例に指定していない条件は固定し、異なる場合は図を分ける。検出率・誤警報率・TB-BLERのグラフには95%信頼区間を付ける。割合は0〜1で表示する。試行数は集計表、方式差の区間は `paired.csv` に保存する。
 
 | 図 | 横軸 | 縦軸・色 | 比較するもの | 担当関数 |
 | --- | --- | --- | --- | --- |
 | 通信信頼性 | 基準SNR [dB] | 初回送信TB-BLER | DM-RS数別。Eは接近速度別 | `plotCommunication.m` |
 | 通信速度と効率 | DM-RS数または割当RB数 | 実効スループット [Mbps]、周波数利用効率 [bit/s/Hz] を別図に表示 | 同一SNR・MCSで比較 | `plotCommunication.m` |
-| 検出性能 | 基準SNR [dB] | 検出率 [%]、実測誤警報率 [%] を上下に表示 | 受信4方式。誤警報率の目標1%を併記 | `plotDetectionRate.m` |
-| 観測時間の効果 | 観測時間 [ms] | 検出率・分離成功率 [%] | B2対B3、D2対D3、前方対車間 | `plotDetectionRate.m` |
-| ROC曲線 | 誤警報率 [%] | 検出率 [%] | しきい値を変えた曲線と、校正済みの動作点 | `plotROC.m` |
-| 直達波抑圧の効果 | 受信方式 | 直達波抑圧量 [dB] とP残留率 [%] を別図に表示 | A1の前方・車間、C3 | `plotSuppression.m` |
-| 背景反射への耐性 | 柵の強度 [dB]、車体の反射条件、壁の偏波条件 | 出力SCNR [dB]、取り違え率 [%] | Bの柵、C・Fの車両、Dの壁。取り違え率はC・Fのみ | `plotSuppression.m` |
+| 検出性能 | 基準SNR [dB] | 検出率 [比率]、実測誤警報率 [比率] を上下に表示 | 受信4方式。誤警報率の目標1%を併記 | `plotDetectionRate.m` |
+| 観測時間の効果 | 観測時間 [ms] | 検出率・分離成功率 [比率] | B2対B3、D2対D3、前方対車間 | `plotDetectionRate.m` |
+| ROC曲線 | 誤警報率 [比率] | 検出率 [比率] | しきい値を変えた曲線と、校正済みの動作点 | `plotROC.m` |
+| 直達波抑圧の効果 | 受信方式 | 直達波抑圧量 [dB] とP残留率 [比率] を別図に表示 | A1の前方・車間、C3 | `plotSuppression.m` |
+| 背景反射への耐性 | 柵の強度 [dB]、車体の反射条件、壁の偏波条件 | 出力SCNR [dB]、取り違え率 [比率] | Bの柵、C・Fの車両、Dの壁。取り違え率はC・Fのみ | `plotSuppression.m` |
 | 推定誤差 | 基準SNR [dB] | 経路長RMSE [m] とドップラーRMSE [Hz] | 単独と協力を分け、対応件数も記載 | `plotEstimationError.m` |
 | 遅延・ドップラーマップ | 協力は超過経路長、単独は往復長 [m] | ドップラー [Hz]、色は照合スコア | 同じ窓・方向で抑圧前後を並べる | `plotRangeDoppler.m` |
 | 道路上の軌跡 | 道路のx座標 [m] | 道路のy座標 [m] | 車両、P、背景物、経路、遮蔽時点 | `plotTrajectory.m` |
-| 初回検出と時間変化 | 場面開始からの時間 [s] | 累積検出率 [%] または時刻別の取り違え率 [%] | B4・C4・D5・E・F・G。横断、旋回、見通し回復、期限を併記 | `plotDetectionTime.m` |
-| 通信とセンシングの両立 | 実効スループット [Mbps] | 検出率または期限内検出率 [%] | 同じ通信リンク・期限・資源条件でDM-RS数と受信方式を比較 | `plotTradeoff.m` |
+| 初回検出と時間変化 | 場面開始からの時間 [s] | 累積検出率 [比率] または時刻別の取り違え率 [比率] | B4・C4・D5・E・F・G。横断、旋回、見通し回復、期限を併記 | `plotDetectionTime.m` |
+| 通信とセンシングの両立 | 実効スループット [Mbps] | 検出率または期限内検出率 [比率] | 同じ通信リンク・期限・資源条件でDM-RS数と受信方式を比較 | `plotTradeoff.m` |
 
 ### 9.3 再描画のために保存するデータと注意点
 
 - **ROC曲線**　評価用のPなし窓では探索領域の最大スコア、Pあり窓では真値に対応し得る候補の最高スコアを保存する。§8.1の対応付けがしきい値に依存する場合は、しきい値適用前の候補と対応情報から各点を再集計する。同期失敗・候補なしも分母に残す。校正済みのしきい値を超えた候補だけでは曲線を復元できない。
 - **マップ**　代表窓の `examples/` に軸の数値、方向、処理前後のスコア行列、観測不能マスク、校正値、真値を保存する。比較する図の色範囲を統一する。dB表示では共通の基準値を使う。図ごとに最大値で正規化すると抑圧量が読めなくなる。
-- **時間と軌跡**　`truth.mat` に道路座標とイベント時刻、`evaluation.csv` に全走行の初回検出・通知到着・期限・終了時未検出の記録を残す。共通の観測期間で、時刻ごとに「その時刻までに正しく検出できた走行数 ÷ Pありの全評価走行数」を表示する。
+- **時間と軌跡**　`truth.mat` に道路座標とイベント時刻、`drives.csv` に全走行の初回検出・通知到着・期限・終了時未検出の記録を残す。共通の観測期間で、時刻ごとに「その時刻までに正しく検出できた走行数 ÷ Pありの全評価走行数」を表示する。
 - **比較の公平性**　通信成績は同じ送信TBを一度だけ集計し、4方式で共有する。通信相手がいない単独観測は両立の散布図から外す。独立な割合には95% Wilson区間、方式差や重複窓には第8.1節のペア・走行単位の区間を使う。
 
 <a id="checks"></a>
@@ -442,7 +512,7 @@ C・Fでは対象車だけに対応しPには対応しない報告があった�
 
 柵の収束試験では、細かい側の隣り合う2区間から $z_i^{\rm coarse}=(z_{2i}^{\rm fine}+z_{2i+1}^{\rm fine})/\sqrt{2}$ を作り、同じ散乱場で比較する。電力だけの一致では検出率の収束を判定できない。差が許容幅より大きければ分割を細かくし、信頼区間が広すぎる場合は試行数を増やす。
 
-**実装前に値を決める項目**　送信電力または基準SNR、遮蔽損失、探索範囲・格子間隔、ゼロ判定の許容値、対応付けの共通許容誤差、窓の更新間隔と端数窓、試行数・計算予算を実行設定に残す。シナリオごとに結果を見て都合のよい値へ調整しない。
+**本評価前に値を確定する項目**　送信電力または基準SNR、遮蔽損失、探索範囲・格子間隔、ゼロ判定の許容値、対応付けの共通許容誤差、窓の更新間隔と端数窓、試行数・計算予算を実行設定に残す。シナリオごとに結果を見て都合のよい値へ調整しない。
 
 **完了の判断**　基準と実行一覧を照合し、全対象に結果または対象外・未実施の理由があることを確認する。未実施は未完了として示す。検出率が低い条件も結果に残す。実験終了と手法の採用判断を分け、採否はIssueの結果とPull requestsで検討する。
 
