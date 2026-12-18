@@ -1,4 +1,5 @@
-function timing = runFastBundle(conditions,configs,folders,examples)
+function timing = runFastBundle(conditions,configs,folders,examples,calibration)
+if nargin<5, calibration = ""; end
 % One source plus any matched spacing contrasts, each scored and calibrated
 % separately. Only the source generates waveforms, noise and received grids.
 configs = configs(:);
@@ -10,7 +11,7 @@ for j=1:n
     c = configs(j);
     c.referenceW = c.txW;
     assert(~c.timeline && ~c.fixedCount && c.energySlots==0 && ...
-        c.noiseMode=="reference" && c.calibrationFrom=="" && ~c.idealReference);
+        c.calibrationFrom=="" && ~c.idealReference);
     s = buildScenario(conditions(j),c);
     schedule = scheduleResources(s,c);
     assert(schedule.total<99999);
@@ -19,7 +20,7 @@ for j=1:n
     if j>1
         shared = {'scene','layout','speed','link','background','snrDB','dmrs','rb','rx','methods'};
         for k=1:numel(shared)
-            assert(isequal(conditions(j).(shared{k}),conditions(1).(shared{k})));
+            assert(isequaln(conditions(j).(shared{k}),conditions(1).(shared{k})));
         end
         ignore = {'spacing','windows','dmrs','saveExamples','makeFigures'};
         assert(isequaln(rmfield(configs(1),ignore),rmfield(configs(j),ignore)));
@@ -36,8 +37,32 @@ slots = schedules{1}.active;
 assert(c.spacing==1 && isequal(slots,0:max(c.windows)-1));
 % Avoid keeping ADC captures across trials. Limit the FIR bank to a bounded
 % block of draws even for larger future trial counts.
-starts = [c.seed+1e9+(0:c.nCalibration-1)*1e5, c.seed+(0:c.nEvaluation-1)*1e5];
-training = cell(c.nCalibration,n);
+nTrain = c.nCalibration;
+if isfield(c,'frozenB2')
+    assert(n==1 && all(calibration=="") && s.q.scene=="B2" && c.speedClutter && ...
+        c.frozenB2.slots==c.windows && c.frozenB2.method=="monoClutter");
+    savedThresholds = {c.frozenB2};
+    nTrain = 0;
+elseif any(calibration~="")
+    assert(numel(calibration)==n && all(calibration~="") && ...
+        s.q.scene=="A1" && s.q.link=="AA" && s.q.mono && s.q.layout=="front");
+    savedThresholds = cell(1,n);
+    for j=1:n
+        ref = load(fullfile(calibration(j),'completed.mat'),'condition','thresholds');
+        original = load(fullfile(calibration(j),'scenario.mat'),'c');
+        ignore = {'condition','speed'};
+        expected = configs(j);
+        expected.referenceW = expected.txW;
+        expected.saveExamples = examples(j);
+        assert(isequaln(rmfield(ref.condition,ignore),rmfield(conditions(j),ignore)) && ...
+            isequaln(original.c,expected),'Incompatible calibration source.');
+        ref.thresholds.source(:) = ref.condition.condition;
+        savedThresholds{j} = ref.thresholds;
+    end
+    nTrain = 0;
+end
+starts = [c.seed+1e9+(0:nTrain-1)*1e5, c.seed+(0:c.nEvaluation-1)*1e5];
+training = cell(nTrain,n);
 windows = cell(c.nEvaluation,2,n);
 comm = cell(c.nEvaluation,2,n);
 timing = struct('bank',0,'calibration',0,'evaluation',0,'aggregation',0, ...
@@ -52,16 +77,16 @@ for first = 1:100:numel(starts)
     for i=1:numel(ids)
         started = tic;
         index = ids(i);
-        calibration = index<=c.nCalibration;
-        if calibration
+        calibrating = index<=nTrain;
+        if calibrating
             rep = index;
             phases = "calibration";
         else
-            rep = index-c.nCalibration;
+            rep = index-nTrain;
             phases = ["absent","present"];
         end
         base = starts(index);
-        keep = examples(1) && ~calibration && rep==1;
+        keep = examples(1) && ~calibrating && rep==1;
         runs = phases+"-"+string(sprintf('%06d',rep));
         if keep
             for run=runs, mkdir(fullfile(folders(1),'examples',run)); end
@@ -77,11 +102,11 @@ for first = 1:100:numel(starts)
             end
             timing.generated = timing.generated+1;
             noiseSeed = base+2e9+slot;
-            [parts,noiseW] = applyTapBank(tx,s,c,bank,b,i,~calibration,noiseSeed);
+            [parts,noiseW] = applyTapBank(tx,s,c,bank,b,i,~calibrating,noiseSeed);
             for arm=numel(phases):-1:1
                 % P+ first, then remove the pedestrian only. The receiver
                 % still demodulates and decodes each hypothesis separately.
-                if ~calibration && arm==1, parts(:,:,2) = 0; end
+                if ~calibrating && arm==1, parts(:,:,2) = 0; end
                 y = sum(parts,3);
                 [grid,o] = receiveGrid(tx,y,parts,r,s,c);
                 obs{arm,b} = o;
@@ -104,13 +129,13 @@ for first = 1:100:numel(starts)
         end
         for arm=1:numel(phases)
             transport = table;
-            if ~calibration && ~s.q.mono, transport = struct2table([tb{arm,:}]); end
+            if ~calibrating && ~s.q.mono, transport = struct2table([tb{arm,:}]); end
             for j=1:n
                 schedule = schedules{j};
                 selected = obs(arm,schedule.active+1);
                 w = scoreFastDrive(scenes{j},configs(j),schedule,selected,draws{i}, ...
                     phases(arm),runs(arm),rep,base,folders(j),keep && j==1);
-                if calibration
+                if calibrating
                     training{rep,j} = w;
                 else
                     windows{rep,arm,j} = w;
@@ -125,13 +150,13 @@ for first = 1:100:numel(starts)
                 end
             end
         end
-        if calibration
+        if calibrating
             timing.calibration = timing.calibration+toc(started);
         else
             timing.evaluation = timing.evaluation+toc(started);
         end
         if mod(rep,10)==0 || index==numel(starts)
-            if calibration
+            if calibrating
                 fprintf('  calibration %d/%d\n',rep,c.nCalibration);
             else
                 fprintf('  P-/P+ pairs %d/%d\n',rep,c.nEvaluation);
@@ -146,8 +171,15 @@ for j=1:n
     c = configs(j);
     s = scenes{j};
     condition = s.q;
-    train = vertcat(training{:,j});
-    thresholds = calibrate(train,c);
+    if nTrain>0
+        train = vertcat(training{:,j});
+        thresholds = calibrate(train,c);
+    else
+        train = table;
+        thresholds = savedThresholds{j};
+        thresholds.condition(:) = condition.condition;
+        thresholds.calibrationID = condition.condition+"-"+thresholds.method+"-"+thresholds.slots;
+    end
     evaluation = vertcat(windows{:,:,j});
     communication = table;
     if ~condition.mono
@@ -155,13 +187,18 @@ for j=1:n
         assert(height(communication)==2*c.nEvaluation*numel(schedules{j}.active));
     end
     assert(height(evaluation)==2*c.nEvaluation*condition.methods*numel(c.windows));
-    assert(height(train)==c.nCalibration*condition.methods*numel(c.windows));
+    assert(height(train)==nTrain*condition.methods*numel(c.windows));
     [summary,detail,drives,pairs] = evaluateResults(evaluation,communication,thresholds,s,c);
     writetable(thresholds,fullfile(folder,'thresholds.csv'));
     % runCondition appends raw records in (rep, arm) order, but passes
     % (arm, rep) order to evaluateResults. Match both without per-run I/O.
     rawWindows = windows(:,:,j).';
-    writetable(vertcat(train,rawWindows{:}),fullfile(folder,'windows.csv'));
+    if nTrain>0
+        raw = vertcat(train,rawWindows{:});
+    else
+        raw = vertcat(rawWindows{:});
+    end
+    writetable(raw,fullfile(folder,'windows.csv'));
     if ~condition.mono
         rawComm = comm(:,:,j).';
         writetable(vertcat(rawComm{:}),fullfile(folder,'communication.csv'));
@@ -169,7 +206,7 @@ for j=1:n
     writetable(detail,fullfile(folder,'evaluation.csv'));
     writetable(drives,fullfile(folder,'drives.csv'));
     appendRows(fullfile(folder,'paired.csv'),pairs);
-    save(fullfile(folder,'completed.mat'),'summary','condition');
+    save(fullfile(folder,'completed.mat'),'summary','condition','thresholds');
 end
 timing.aggregation = toc(started);
 assert(timing.generated==numel(starts)*numel(slots));

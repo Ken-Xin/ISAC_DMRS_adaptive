@@ -4,12 +4,22 @@ function [grid,o] = receiveGrid(tx,y,parts,r,s,c)
 stack = [y reshape(parts,size(y,1),[])];
 allGrids = nrOFDMDemodulate(tx.carrier,stack*tx.rms,'Nfft',1024);
 grid = allGrids(:,:,1:c.rx);
-[k,n] = ind2sub([12*c.rb 14],double(r.pilot(:)));
+idx = double(r.pilot(:));
+x = tx.pilot(:);
+o.pilotCount = numel(idx);
+if s.q.mono && c.monoReference~="dmrs"
+    payload = r.data(tx.n2+1:end);
+    idx = [idx; double(payload(:))];
+    x = [x; tx.payload(:)];
+end
+% Weighted LS uses the known transmitted magnitude, including nonconstant QAM.
+o.weight = abs(x).^2;
+[k,n] = ind2sub([12*c.rb 14],idx);
 o.f = (k-1-6*c.rb)*c.scsHz;
 mid = cumsum(tx.lengths)-1024/2;
 o.t = tx.time+reshape(mid(n),[],1)/tx.fs;
 flat = reshape(allGrids,12*c.rb*14,[]);
-responses = flat(r.pilot,:)./tx.pilot(:);
+responses = flat(idx,:)./x;
 o.h = responses(:,1:c.rx);
 o.parts = reshape(responses(:,c.rx+1:end),[],c.rx,4);
 o.d = ones(size(o.h));

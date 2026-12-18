@@ -1,8 +1,11 @@
 function out = projectDirect(h,d,timeIndex,method)
 % §5.8.2. Matrix layout is (active RE,antenna). No dense projection matrix.
 switch method
-    case {"none","mono","ideal"}
+    case {"none","mono","monoData","ideal"}
         out = h;
+    case "monoClutter"
+        % d holds orthonormal stationary components for this window.
+        out = h-d*(d'*h);
     case "delayLS"
         out = h;
         for j=1:size(h,2)

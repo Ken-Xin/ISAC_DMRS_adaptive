@@ -8,13 +8,7 @@ run = string(sprintf('%s-%06d',phase,rep));
 % arms share nuisance draws. A block of 100000 slots per replicate.
 base = c.seed + (rep-1)*100000+double(phase=="calibration")*1e9;
 z = scatteringDraw(s,c,base+99999);
-methods = ["none","delayLS","spatialNull","jointProjection"];
-if q.mono
-    methods = "mono";
-else
-    if c.rx==1, methods(methods=="spatialNull") = []; end
-    if c.idealReference, methods(end+1) = "ideal"; end
-end
+methods = sensingMethods(q.mono,c);
 assert(numel(methods)==q.methods);
 capacity = max(schedule.lengths);
 buffer = cell(1,capacity);
@@ -66,21 +60,17 @@ for slot=0:schedule.total-1
         cells = buffer(mod(active,capacity)+1);
         block = [cells{:}];
         assert(isequal([block.slot],active),'Stale slot in observation buffer.');
-        o.t = vertcat(block.t);
-        o.f = vertcat(block.f);
-        o.d = vertcat(block.d);
-        o.h = vertcat(block.h);
-        o.parts = cat(1,block.parts);
         keepExample = example && start==0;
-        truth = pathTruth(s,(o.t(1)+o.t(end))/2,c,z,present,keepExample);
         if keepExample
             snapshots = struct;
             windowFile = fullfile(exampleDir,"window-"+len+".mat");
         end
         for method=methods
+            o = sensingWindow(block,method,q.speed,c);
+            truth = pathTruth(s,(o.t(1)+o.t(end))/2,c,z,present,keepExample);
             h = o.h;
             if method=="ideal", h = h-o.parts(:,:,1); end
-            result = scorePedestrian(h,o.d,o.f,o.t,method,c);
+            result = scorePedestrian(h,o.d,o.f,o.t,method,c,o.weight);
             [item,peaks] = measureWindow(o,result,truth,method,c,present);
             item.condition = q.condition;
             item.run = run;

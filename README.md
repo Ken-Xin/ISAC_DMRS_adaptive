@@ -4,6 +4,12 @@
 
 [研究課題 ISAC-R-13](https://app.notion.com/p/4248fd2101d680608c7fe015735ca2cb) ｜ [実験計画・初期座標](docs/PLAN.md) ｜ [数式とコード](docs/MODEL_GUIDE.md) ｜ [手動チェックリスト](docs/MANUAL_CHECKLIST.md)
 
+## 今回の実験　A1のモノスタティック観測
+
+[PLAN2.md](docs/PLAN2.md) の手順で、40・60・80 km/hの3車速をMac 1台で試す。最初に `assertSuccess(runtests("tests/testPhase1.m"))`、続いて `[report, folder] = runPhase1("quick");` を実行する。結果は出力先直下の `summary.csv` にまとまる。
+
+以下は実験1のA〜Gを再現するための手順。
+
 ## 1　2台で実行する
 
 両方のMacで同じコードを使う。MATLABの「現在のフォルダー」を **`runMac.m` が見えるフォルダ** に合わせる。各MacでMATLABを1つ開き、下のコマンドをそれぞれ実行する。先に起動した方から計算を始められる。

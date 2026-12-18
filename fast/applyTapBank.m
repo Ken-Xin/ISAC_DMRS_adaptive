@@ -38,9 +38,9 @@ for k=2:K
         end
     end
 end
-assert(c.noiseMode=="reference" && c.energySlots==0);
+assert(c.energySlots==0);
 bw = c.rb*12*c.scsHz;
-noiseW = c.referenceW*(c.lambda/(4*pi*40))^2*10^(-s.q.snrDB/10);
+noiseW = noisePower(c,s.q.snrDB);
 stream = RandStream('mt19937ar','Seed',seed);
 w = randn(stream,N,2,c.rx);
 parts(:,:,4) = sqrt(noiseW*tx.fs/bw/2)*reshape(complex(w(:,1,:),w(:,2,:)),N,c.rx);

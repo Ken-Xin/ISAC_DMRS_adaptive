@@ -43,14 +43,7 @@ for k=1:numel(knots)
     previous = taps;
 end
 bw = c.rb*12*c.scsHz;
-switch c.noiseMode
-    case "reference"
-        noiseW = c.referenceW*(c.lambda/(4*pi*40))^2*10^(-s.q.snrDB/10);
-    case "thermal"
-        noiseW = 1.380649e-23*c.temperatureK*bw*10^(c.noiseFigureDB/10);
-    case "off"
-        noiseW = 0;
-end
+noiseW = noisePower(c,s.q.snrDB);
 % Complex baseband samples occupy fs, while the specified noise is in-band.
 stream = RandStream('mt19937ar','Seed',seed);
 w = randn(stream,N,2,c.rx);

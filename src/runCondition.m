@@ -27,7 +27,9 @@ else
         assert(isequaln(q.(key),source.s.q.(key)),'Frozen threshold mismatch: %s',key);
     end
     for key = ["lengthGrid","dopplerGrid","directionGrid","delayOnly","minEnergyRatio", ...
-               "timeline","hopSlots","pfa","noiseMode","energySlots","idealReference"]
+               "timeline","hopSlots","pfa","noiseMode","energySlots","idealReference", ...
+               "monoReference","compareSuppression","temperatureK","noiseFigureDB", ...
+               "refineHz","refinePeaks","rankCorrection"]
         assert(isequaln(c.(key),settings.c.(key)),'Incompatible calibration: %s',key);
     end
     assert(c.referenceW==settings.c.txW,'Different reference transmit power.');

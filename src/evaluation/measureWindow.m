@@ -3,6 +3,11 @@ function [row,peaks] = measureWindow(o,result,truth,method,c,present)
 r = truth.centre;
 peaks = result.candidates;
 row.maxScore = result.maxScore;
+row.pilotRE = o.pilotCount;
+row.payloadRE = numel(o.t)-o.pilotCount;
+row.positionScore = -Inf;
+row.positionErrorM = NaN;
+row.positionErrorHz = NaN;
 row.unobservable = result.nonObservable;
 row.candidateCount = size(peaks,1);
 row.pScore = -Inf;
@@ -30,6 +35,26 @@ if ~isempty(active)
         hasOther(j) = any(inside(peaks(j,:),r,active,c));
     end
 end
+% Position matching ignores Doppler. Select one peak by score alone, then
+% assess its Doppler error. Do not choose a weaker peak using true velocity.
+if present
+    spatial = @(idx) abs(peaks(:,1)-r.relative(idx))<=c.matchM & ...
+        (c.rx==1 | abs(peaks(:,3)-r.u(idx))<=c.matchU);
+    eligible = spatial(2);
+    for k=find(eligible).'
+        if any(abs(peaks(k,1)-r.relative(active))<=c.matchM & ...
+                (c.rx==1 | abs(peaks(k,3)-r.u(active))<=c.matchU))
+            eligible(k) = false;
+        end
+    end
+    ids = find(eligible);
+    if ~isempty(ids)
+        [row.positionScore,whichPeak] = max(peaks(ids,4));
+        best = peaks(ids(whichPeak),:);
+        row.positionErrorM = best(1)-r.relative(2);
+        if ~c.delayOnly, row.positionErrorHz = best(2)-r.hz(2); end
+    end
+end
 ambiguous = hasP & hasOther;
 uniqueP = hasP & ~hasOther;
 if any(uniqueP)
@@ -54,13 +79,18 @@ row.directBefore = mean(abs(o.parts(:,:,1)).^2,'all');
 row.directAfter = mean(abs(post(:,:,1)).^2,'all');
 row.pBefore = mean(abs(o.parts(:,:,2)).^2,'all');
 row.pAfter = mean(abs(post(:,:,2)).^2,'all');
+if method=="monoClutter" || (isfield(c,'compareRail') && c.compareRail)
+    row.railBefore = mean(abs(o.parts(:,:,3)).^2,'all');
+    row.railAfter = mean(abs(post(:,:,3)).^2,'all');
+end
 row.signal = NaN;
 row.interference = NaN;
 if present
     m = (1:c.rx)-(c.rx+1)/2;
     nu = r.hz(2)*(~c.delayOnly);
     target = exp(2i*pi*(-o.f*r.relative(2)/c.light+(o.t-o.t(1))*nu+m*r.u(2)/2));
-    template = projectDirect(target,o.d,ti,method);
+    template = projectDirect(target,o.d,ti,method).*sqrt(o.weight);
+    post = post.*sqrt(o.weight);
     norm2 = sum(abs(template).^2,'all');
     if norm2>numel(template)*c.minEnergyRatio
         output = template(:)'*reshape(post,[],4)/sqrt(norm2);

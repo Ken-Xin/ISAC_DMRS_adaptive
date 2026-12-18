@@ -1,0 +1,7 @@
+method,requests,light,gate,stop,walk,empty
+normal,105,38,6.0,93.0,100.0,0.0
+random_expected,105,38,6.0,88.65714285714282,100.0,0.0
+range_rank,105,38,6.0,92.0,100.0,0.0
+score_rank,105,38,6.0,93.0,100.0,0.0
+sx_rank,105,38,6.0,93.0,100.0,0.0
+sy_rank,105,38,6.0,91.0,100.0,0.0

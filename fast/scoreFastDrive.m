@@ -2,13 +2,7 @@ function windows = scoreFastDrive(s,c,schedule,buffer,z,phase,run,rep,base,folde
 % Keep the original absolute slot times and window denominators when thinning.
 q = s.q;
 present = phase=="present";
-methods = ["none","delayLS","spatialNull","jointProjection"];
-if q.mono
-    methods = "mono";
-else
-    if c.rx==1, methods(methods=="spatialNull") = []; end
-    if c.idealReference, methods(end+1) = "ideal"; end
-end
+methods = sensingMethods(q.mono,c);
 assert(numel(methods)==q.methods);
 record = cell(1,numel(schedule.lengths)*numel(methods));
 row = 0;
@@ -25,21 +19,17 @@ for len=schedule.lengths
     active = schedule.active(take);
     block = [buffer{take}];
     assert(isequal([block.slot],active),'Stale slot in observation buffer.');
-    o.t = vertcat(block.t);
-    o.f = vertcat(block.f);
-    o.d = vertcat(block.d);
-    o.h = vertcat(block.h);
-    o.parts = cat(1,block.parts);
     keepExample = example && start==0;
-    truth = pathTruth(s,(o.t(1)+o.t(end))/2,c,z,present,keepExample);
     if keepExample
         snapshots = struct;
         windowFile = fullfile(exampleDir,"window-"+len+".mat");
     end
     for method=methods
+        o = sensingWindow(block,method,q.speed,c);
+        truth = pathTruth(s,(o.t(1)+o.t(end))/2,c,z,present,keepExample);
         h = o.h;
         if method=="ideal", h = h-o.parts(:,:,1); end
-        result = scorePedestrian(h,o.d,o.f,o.t,method,c);
+        result = scorePedestrian(h,o.d,o.f,o.t,method,c,o.weight);
         [item,peaks] = measureWindow(o,result,truth,method,c,present);
         item.condition = q.condition;
         item.run = run;

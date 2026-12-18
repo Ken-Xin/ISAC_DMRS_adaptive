@@ -28,7 +28,7 @@ function testCounts(t)
 p = runExperiment("plan");
 verifyEqual(t,height(p),420);
 verifyEqual(t,nnz(p.mono),186);
-verifyEqual(t,sum(p.methods),1122);
+verifyEqual(t,sum(p.methods),420);
 verifyEqual(t,numel(unique(split(join(p.labels,","),","))),26);
 expected = [84 88 100 92 16 8 32];
 for k=1:7

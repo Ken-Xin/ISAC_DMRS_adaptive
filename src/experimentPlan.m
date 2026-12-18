@@ -38,7 +38,7 @@ for group = 'ABCDEFG'
                                 q.rx = c.rx;
                                 q.spacing = c.spacing;
                                 q.windows = join(string(c.windows),",");
-                                q.methods = 1 + (~q.mono)*(2+(c.rx>1)+c.idealReference);
+                                q.methods = numel(sensingMethods(q.mono,c));
                                 q.condition = string(sprintf('C%06d',numel(rows)+1));
                                 rows{end+1} = q; %#ok<AGROW>
                             end

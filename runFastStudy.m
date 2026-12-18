@@ -134,7 +134,11 @@ try
             staging = fullfile(work,"job"+rows.job);
             for j=1:numel(ix), mkdir(staging(j)); end
             start = tic;
-            timing = runFastBundle(conditions,configs(rows.job),staging,rows.example);
+            calibration = "";
+            if isfield(options,'phase1') && all(rows.condition~=rows.calibrationSource)
+                calibration = fullfile(jobFolder(folder,rows.job),rows.calibrationSource);
+            end
+            timing = runFastBundle(conditions,configs(rows.job),staging,rows.example,calibration);
             elapsed = toc(start);
             for j=1:numel(ix)
                 if done(j), continue, end
@@ -156,7 +160,11 @@ try
             plan.elapsedSeconds(ix(j)) = a.elapsed*(j==1);
         end
         plan.status(ix) = "complete";
-        if (t==1 || mod(t,10)==0 || manifest.benchmark || t==numel(sample))
+        if isfield(options,'phase1')
+            ready = plan.status=="complete";
+            writetable(vertcat(summaries{ready}),fullfile(folder,'summary.csv'));
+        end
+        if (t==1 || mod(t,10)==0 || manifest.benchmark || t==numel(sample) || isfield(options,'phase1'))
             writetable(plan,fullfile(folder,'progress.csv'));
         end
         if manifest.benchmark
@@ -219,7 +227,7 @@ end
 function snapshot(root,folder,verify)
 saved = fullfile(folder,'source');
 if ~verify, mkdir(saved); end
-for sub=["src","config","fast","runFastStudy.m","runMac.m"]
+for sub=["src","config","fast","runFastStudy.m","runMac.m","runPhase1.m","startPhase1.m"]
     local = fullfile(root,sub);
     backup = fullfile(saved,sub);
     if ~verify

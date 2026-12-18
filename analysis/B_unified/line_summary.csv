@@ -1,0 +1,5 @@
+experiment,speed,method,ms,walk,static,false_alarm,walk_ms,static_ms,empty_ms,walk_joint,static_joint,walk_state,static_state,walk_unique,static_unique,walk_lat90,static_lat90,walk_v90,static_v90
+line,40,line,16,100,56,0,16.0,16.0,16.0,100,64,100,56,100,0,0.175,1.68,0.0,0.0
+line,60,line,16,88,57,0,16.0,16.0,16.0,100,64,88,57,100,0,0.475,1.725,0.0,0.0
+line,80,line,16,77,62,0,16.0,16.0,16.0,100,69,77,62,100,2,0.675,1.175,0.0,0.0
+line,100,line,16,69,66,0,16.0,16.0,16.0,100,71,69,66,100,0,0.775,1.335,0.0,0.0

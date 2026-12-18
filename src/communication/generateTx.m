@@ -26,6 +26,11 @@ tx.controlPilot = nrPSCCHDMRS(14,carrier.NSlot,r.sci,numel(r.controlPilot));
 % One nonzero column of the upstream precoder [1,0].
 grid = nrResourceGrid(carrier,1);
 grid(r.data) = nrPSSCH(1,p.Modulation,mixed,e2,tx.crc1,true);
+% Keep exactly the symbols mapped to the PSSCH transport block, excluding SCI2.
+if c.monoReference~="dmrs"
+    tx.payload = grid(r.data(n2+1:end));
+    assert(numel(tx.payload)==tx.dataRE && all(abs(tx.payload(:))>0));
+end
 grid(r.control) = nrPSCCH(int8(first));
 grid(r.pilot) = tx.pilot;
 grid(r.controlPilot) = tx.controlPilot;

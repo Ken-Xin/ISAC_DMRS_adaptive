@@ -5,6 +5,11 @@ assert(~any(w.phase=="calibration"));
 assert(all(found),'Missing calibration.');
 w.gamma = thresholds.windowThreshold(index);
 w.driveGamma = thresholds.driveThreshold(index);
+w.detected = w.maxScore>w.gamma;
+w.positionHit = w.present & w.positionScore>w.gamma;
+w.dopplerHit = w.positionHit & abs(w.positionErrorHz)<=c.matchHz;
+w.positionErrorM(~w.positionHit) = NaN;
+w.positionErrorHz(~w.positionHit) = NaN;
 w.hit = w.present & w.pScore>w.gamma;
 w.falseAlarm = ~w.present & w.maxScore>w.gamma;
 w.confused = w.confusionScore>w.gamma;
@@ -53,7 +58,32 @@ for j=1:numel(ids)
     b.nMiss = b.nYes-b.nMatched;
     b.nAlarm = nnz(no.falseAlarm);
     b.nSyncFailure = nnz(~t.syncOK);
+    % pd preserves the original joint matching rule for comparisons.
     b.pd = mean(yes.hit);
+    b.nPresence = nnz(yes.detected);
+    b.nPosition = nnz(yes.positionHit);
+    b.nDoppler = nnz(yes.dopplerHit);
+    b.pdPresence = b.nPresence/b.nYes;
+    b.pdPosition = b.nPosition/b.nYes;
+    b.pdDoppler = b.nDoppler/b.nYes;
+    b.dopplerGivenPosition = ratio(b.nDoppler,b.nPosition);
+    b.positionRmseM = sqrt(mean(yes.positionErrorM.^2,'omitnan'));
+    b.dopplerRmseHz = sqrt(mean(yes.positionErrorHz.^2,'omitnan'));
+    if c.delayOnly
+        b.nDoppler = NaN;
+        b.pdDoppler = NaN;
+        b.dopplerGivenPosition = NaN;
+    end
+    b.pilotRE = mean(yes.pilotRE);
+    b.payloadRE = mean(yes.payloadRE);
+    b.refineHz = c.refineHz;
+    b.targetPfa = c.pfa;
+    b.nCalibration = thresholds.nCalibration(find(thresholds.calibrationID==ids(j),1));
+    noiseConfig = c;
+    if ~isfield(c,'referenceW'), noiseConfig.referenceW = c.txW; end
+    b.noiseW = noisePower(noiseConfig,s.q.snrDB);
+    b.noiseDBm = 10*log10(b.noiseW)+30;
+    if c.noiseMode~="reference", b.snrDB = NaN; end
     b.pfa = mean(no.falseAlarm);
     [b.pdLow,b.pdHigh] = rateInterval(yes.hit,yes.rep);
     [b.faLow,b.faHigh] = rateInterval(no.falseAlarm,no.rep);
@@ -71,6 +101,13 @@ for j=1:numel(ids)
     b.scnrDB = dbRatio(sum(yes.signal),sum(yes.interference));
     b.suppressionDB = dbRatio(sum(yes.directBefore),sum(yes.directAfter));
     b.pRetained = ratio(sum(yes.pAfter),sum(yes.pBefore));
+    if ismember('railBefore',yes.Properties.VariableNames)
+        b.nCandidates = nnz(isfinite(yes.pScore));
+        b.candidateRate = b.nCandidates/b.nYes;
+        b.railSuppressionDB = dbRatio(sum(yes.railBefore),sum(yes.railAfter));
+        b.pedestrianLossDB = dbRatio(sum(yes.pBefore),sum(yes.pAfter));
+        b.windowThreshold = t.gamma(1);
+    end
     b.drivePfa = mean(d.falseAlarm);
     b.endMiss = NaN;
     if c.timeline, b.endMiss = mean(isnan(d.firstDetection)); end
@@ -159,9 +196,11 @@ function pairs = pairedMethods(w)
 pairs = table;
 for width=unique(w.slots).'
     a = w(w.slots==width & w.present,:);
-    ref = a(a.method=="none",:);
+    baseline = "none";
+    if any(a.method=="mono"), baseline = "mono"; end
+    ref = a(a.method==baseline,:);
     if isempty(ref), continue, end
-    for method=setdiff(unique(a.method),"none").'
+    for method=setdiff(unique(a.method),baseline).'
         x = a(a.method==method,:);
         assert(isequal([x.rep x.stopSlot],[ref.rep ref.stopSlot]));
         delta = double(x.hit)-double(ref.hit);
