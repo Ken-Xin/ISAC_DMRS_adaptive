@@ -7,7 +7,7 @@ grid = allGrids(:,:,1:c.rx);
 idx = double(r.pilot(:));
 x = tx.pilot(:);
 o.pilotCount = numel(idx);
-if s.q.mono && c.monoReference~="dmrs"
+if s.mono
     payload = r.data(tx.n2+1:end);
     idx = [idx; double(payload(:))];
     x = [x; tx.payload(:)];
@@ -23,7 +23,7 @@ responses = flat(idx,:)./x;
 o.h = responses(:,1:c.rx);
 o.parts = reshape(responses(:,c.rx+1:end),[],c.rx,4);
 o.d = ones(size(o.h));
-if ~s.q.mono
+if ~s.mono
     for t = unique(o.t).'
         ix = o.t==t;
         g = roadState(s,t);

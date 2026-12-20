@@ -1,120 +1,80 @@
-# 実験1　5G NRの車車間通信を使った歩行者検出
+# ISAC-R-13 ｜ NR-V2Xサイドリンクによる歩行者センシングの適応協調
 
-道路環境ごとに、**帯域・送信間隔・DM-RS数・観測時間**のどれを変えると歩行者を見つけやすくなるかを調べる。まず自車で送受信し、次に受信車を固定して送信を別の車に任せる。歩行者がいるときの検出率と、いないときの誤警報率を両方比べる。
+後続車Aが送った通信波を使って、ガードレール脇の歩行者の位置と速度を推定する。Aの観測から協調の要否を判断し、40 m前方の車Bに依頼するときはDM-RS数と観測スロット数を選ぶ。
 
-[研究課題 ISAC-R-13](https://app.notion.com/p/4248fd2101d680608c7fe015735ca2cb) ｜ [実験計画・初期座標](docs/PLAN.md) ｜ [数式とコード](docs/MODEL_GUIDE.md) ｜ [手動チェックリスト](docs/MANUAL_CHECKLIST.md)
+[NotionのIssue](https://app.notion.com/p/4248fd2101d680608c7fe015735ca2cb) ・ [実験記録](https://app.notion.com/p/4398fd2101d681a08ba6ed3c00967154) ・ [制御の実装](analysis/B_budget/control.py) ・ [モデルと評価方法](analysis/B_budget/README.md)
 
-## 今回の実験　A1のモノスタティック観測
+## 12月18日発表の結果
 
-[PLAN2.md](docs/PLAN2.md) の手順で、40・60・80 km/hの3車速をMac 1台で試す。最初に `assertSuccess(runtests("tests/testPhase1.m"))`、続いて `[report, folder] = runPhase1("quick");` を実行する。結果は出力先直下の `summary.csv` にまとまる。
+**スライド13の主試験**では、60 km/hで走行し、8 msの観測後に即時切替を仮定した。道路7・8は柵あり、道路9は柵反射ゼロ。歩行・静止・人なしを各96試行ずつ評価した。
 
-以下は実験1のA〜Gを再現するための手順。
+| 方式 | 歩行成功 | 静止成功 | 総合成功率 | 誤警報 | B利用 | 協調時の平均観測終了時刻 |
+|---|---:|---:|---:|---:|---:|---:|
+| A単独 16 ms（A16） | 94 | 30 | 64.6% | 3 | 0 | — |
+| 常にA＋B（always3late） | 96 | 72 | 87.5% | 0 | 288 | 16.00 ms |
+| 必要時のみ標準依頼（long） | 96 | 92 | 97.9% | 0 | 107 | 16.00 ms |
+| 提案手法（normal） | 96 | 92 | 97.9% | 0 | 107 | 14.92 ms |
 
-## 1　2台で実行する
+提案手法は標準依頼と同じ試行で成功し、107件中29件の観測を4 ms短縮した。総合成功率の分母は歩行と静止の計192件。誤警報は人なし96件、B利用は全288件で数える。
 
-両方のMacで同じコードを使う。MATLABの「現在のフォルダー」を **`runMac.m` が見えるフォルダ** に合わせる。各MacでMATLABを1つ開き、下のコマンドをそれぞれ実行する。先に起動した方から計算を始められる。
+**スライド18の16 ms制約試験**では、依頼2 ms・返送1 msを仮定し、6 msで依頼しなかった場合に8 msで再判定した。歩行96件、静止94件で成功し、誤警報は0件、B利用は114件。DM-RS 4は主試験の結果を見てから追加した探索条件で、実機の遅延は未測定。
 
-| 実行する場所 | 担当を表示するだけ | 基本実験を開始・再開 | 担当量 |
-|---|---|---|---|
-| Mac 1 | `runMac(1,"plan");` | `runMac(1);` | 15件、126条件 |
-| Mac 2 | `runMac(2,"plan");` | `runMac(2);` | 16件、135条件 |
+[主試験の集計](analysis/B_budget/reference/test60_summary.csv) ・ [16 ms制約試験](analysis/B_budget/reference/test60_deadline4_summary.csv) ・ [100 km/hの追試](analysis/B_budget/reference/test100_summary.csv) ・ [付録17の予備実験](analysis/B_budget/reference/preliminary.csv)
 
-**基本実験は段階1と2の計261条件。** 単独観測24場面と、同じ受信車を使う協力観測7場面を調べる。各Macは [担当表](config/experiments.csv) の自分の行を順に処理する。例としてMac 1は `M01` のA1、Mac 2は `M08` のA2から始まる。
+## 保存済みの結果を検算する
 
-### 初回の準備
+リポジトリ直下で実行する。検算にはPythonだけを使う。再現確認に使った環境はPython 3.9と[固定したライブラリ](requirements.txt)。
 
-- MATLAB R2026b、5G Toolbox、Gitを両方のMacに用意する。計算中は電源につなぎ、スリープを避ける。
-- Mac 2へは `dist/ISAC-R-13-Mac2.zip` を転送して展開する。実行に必要なコード、文書、UWICOREを同梱している。展開後は `ISAC-R-13` フォルダを開く。
-- Gitから自分で用意する場合は、下の手順でUWICOREを取得する。2台で [担当表](config/experiments.csv) とコードが一致していることを確認する。
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+python analysis/B_budget/verify.py
+```
 
-<details>
-<summary>vendor/uwicore が空の場合の導入手順</summary>
+判定境界と返送データをテストし、続いて試行別CSVから各表を再集計する。正常なら主試験1,728行、16 ms制約試験288行、追試1,440行に対してそれぞれ `OK` が出る。行数は比較方式ごとに同じ試行を含む。
 
-プロジェクトの先頭フォルダで、ターミナルから実行する。
+## 波形から再現する
+
+### 1. MATLABで受信データを生成する
+
+既に12月17日の受信データがある場合は手順2へ進む。新規に生成する場合はMATLAB R2026b、5G ToolboxとUWICOREを用意する。次の取得操作は `vendor/uwicore` がないときに限り行う。
 
 ```sh
 git clone https://github.com/uwicore/NR-V2X-SL-LinkLevelSimulator.git vendor/uwicore
 git -C vendor/uwicore checkout --detach 8c2f55fd0c86878d15b97d9255b8dd3bab725e1a
 ```
 
-</details>
-
-最初に [手動チェックリスト](docs/MANUAL_CHECKLIST.md) の第1節で両Macの環境と担当件数を確認できる。
-
-### 途中で止まったとき
-
-同じMac、同じMATLABバージョン、同じコードで開始時のコマンドをもう一度実行する。保存済みの受信条件を読み込み、計算途中だった組から再開する。進捗の目印は画面上の `M番号`、現在の計算組、`P-/P+ pairs`。最後の数字はその組で評価した歩行者なし・ありのペア数を表す。
-
-### 追加比較を含めるとき
-
-段階3で協力観測の設定を選び、段階4で車速・送受信方向・車間配置を比較する。次のコマンドは基本実験の完了分も確認するので、最初から全段階を実行する場合にも使える。
-
-| 範囲 | Mac 1 | Mac 2 | 合計 |
-|---|---|---|---:|
-| 段階1〜4 | `runMac(1,"run",1:4);` | `runMac(2,"run",1:4);` | 410条件 |
-| 追加分だけ | `runMac(1,"run",3:4);` | `runMac(2,"run",3:4);` | 149条件 |
-
-## 2　どの条件を比べるか
-
-車A・Bと歩行者Pを使う。リンク名の1文字目が送信車、2文字目が受信車。`AA`・`BB` は自車で送受信する単独観測、`AB`・`BA` は2台で行う協力観測。例えば `BB → AB` は受信車Bを固定して、送信車をBからAに替える比較になる。
-
-| 変更する項目 | 基準 | 比較する値 |
-|---|---|---|
-| 使用帯域 | 40 RB | 20・30・40 RB（7.2・10.8・14.4 MHz） |
-| 送信間隔 | 毎スロット | 1・2・4スロット（0.5・1・2 ms） |
-| PSSCH DM-RSのシンボル数 | 3 | 2・3・4 |
-| 観測時間 | 20 ms | 1・8・40・100スロット（0.5・4・20・50 ms） |
-
-DM-RS数と観測時間の12通りに、帯域2通り、送信間隔2通りを追加し、各場面で16設定を比べる。背景の反射・遮蔽は基準設定で切り分ける。協力観測では同じ受信波に対して、抑圧なし・遅延LS・空間ヌル・共同射影を試す。
-
-**共通条件**は搬送波5.9 GHz、SCS 30 kHz、MCS 10、送信1本、受信4本、車両1台あたり反射候補5点。基準SNRは10 dB、雑音はAWGN。歩行者なし100試行で判定しきい値を決め、別の100組で歩行者なし・ありを評価する。
-
-## 3　計算の流れとUWICOREの役割
-
-```mermaid
-flowchart TD
-    A["担当表から場面と車速を選択"] --> B["UWICOREと5G Toolboxで送信波を生成"]
-    B --> C["道路上の直達波・反射波・遮蔽と雑音を計算"]
-    C --> D["5G ToolboxでOFDM復調"]
-    D --> E["DM-RSから歩行者を検出"]
-    D --> F["協力観測でUWICOREと5G Toolboxを使って通信を復号"]
-    E --> G["検出率・誤警報率・推定誤差"]
-    F --> H["TB-BLER・goodput"]
-    G --> I["結果をCSVに保存"]
-    H --> I
-```
-
-| 読みたい部分 | ファイル・フォルダ |
-|---|---|
-| 2台の担当、段階、開始・再開 | [runMac.m](runMac.m) と [config/experiments.csv](config/experiments.csv) |
-| 固定値と道路上の座標 | [config/common.m](config/common.m) と [config/scenarios/](config/scenarios/) |
-| 設定の組み合わせ、波形の再利用 | [fast/fastPlan.m](fast/fastPlan.m) と [fast/runFastBundle.m](fast/runFastBundle.m) |
-| 進捗保存と再開、作図の呼び出し | [runFastStudy.m](runFastStudy.m) |
-| 座標更新と伝搬 | [src/scenario/](src/scenario/) と [src/channel/](src/channel/) |
-| 送信波形、復調、通信復号 | [src/communication/](src/communication/) と `vendor/uwicore/` |
-| 歩行者検出、採点、作図 | [src/sensing/](src/sensing/)、[src/evaluation/](src/evaluation/)、[src/visualization/](src/visualization/) |
-| 同じ試行番号での条件比較 | [compareStudies.m](compareStudies.m) |
-| 自動テストと照合用の実装 | [tests/](tests/) |
-
-## 4　結果を見る
-
-両Macの `results/ISAC-R-13/` の下に、それぞれ `Mac1/` と `Mac2/` ができる。まとめるときは2つのフォルダを同じ `ISAC-R-13/` の下に並べる。識別には **Mac番号・M番号・job番号・条件ID** を使う。
-
-例えば `results/ISAC-R-13/Mac1/M01/` には次のファイルが入る。
-
-| 場所 | 読み取れること |
-|---|---|
-| `plan.csv`、`progress.csv`、`manifest.json` | 予定、計算の進み具合、全体の完了状態 |
-| `job1/summary.csv` | DM-RS数と観測時間ごとの検出率 `pd`、誤警報率 `pfa`、推定誤差など |
-| `job2/`・`job3/` | 20 RB・30 RBの帯域比較 |
-| `job4/`・`job5/` | 送信間隔2・4スロットの比較 |
-| `job6/` | 背景の対照。対象はB・C・D・F・G |
-| 各 `job番号/C番号/` | `thresholds.csv` に判定しきい値、`evaluation.csv` に試行別の結果。協力観測の `communication.csv` に復号結果 |
-
-**グラフ**は計算完了後に作成する。まず1場面を確認するならMac 1で次を実行する。
+MATLABの現在のフォルダーをリポジトリ直下に合わせる。
 
 ```matlab
-runFastStudy("plot",fullfile(pwd,"results","ISAC-R-13","Mac1","M01"));
+assertSuccess(runtests("tests/testBudgetStudy.m"))
+runBudgetStudy()
 ```
 
-基本実験の担当分をまとめて作図するコマンドは `runMac(1,"plot");` と `runMac(2,"plot");`。各jobの `figures/` にPNG・PDF・FIGと `figure_index.csv` ができる。標準実行では集計表と試行別スコアを保存する。生波形を使う図や連続走行を前提とする図は、索引の `skipReason` で対象外と分かる。
+[runBudgetStudy.m](runBudgetStudy.m) が道路1〜3の校正用データと道路7〜9の評価用データを生成する。保存先は `results/ISAC-R-13/B-budget-20261217-2203/`。存在するMATファイルは再利用する。パラメータを変えた場合は `runBudgetStudy("results/new-run")` のように空の保存先を指定する。
+
+### 2. Pythonで推定・制御・集計を行う
+
+上の仮想環境で実行する。出力先は空のディレクトリか未作成のパスを使う。新しいMAT保存先を指定した場合は、最初のPythonコマンドに `--input results/new-run` を追加する。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+python analysis/B_budget/study.py --output results/replay
+python analysis/B_budget/verify.py results/replay
+```
+
+60 km/hだけなら両コマンドの末尾に `--speed 60` を付ける。検算では保存済みの試行別データと比較する。条件を変えた実験では差が出る。
+
+## コードを読む順番
+
+| 処理 | ファイル |
+|---|---|
+| 物理定数・配置・試行条件 | [common.m](config/common.m)、[車両配置](src/scenario/buildScenario.m)、[道路と歩行者](runBudgetStudy.m) |
+| 送信波形・伝搬・受信 | [通信](src/communication/)、[チャネル](src/channel/) |
+| 位置と速度の推定 | [受信処理](analysis/B_budget/receive.py)、[点反射](analysis/B_budget/signal_model.py)、[柵](analysis/B_budget/rail.py)、[融合](analysis/B_budget/fusion.py) |
+| 協調の判断・依頼内容 | [control.py](analysis/B_budget/control.py)、[packets.py](analysis/B_budget/packets.py) |
+| 試験の実行・採点 | [study.py](analysis/B_budget/study.py)、[evaluation.py](analysis/B_budget/evaluation.py)、[verify.py](analysis/B_budget/verify.py) |
+
+旧シナリオや探索実験のコードはGitの `0682f43` で参照できる。発表時の研究上の位置づけはNotionのISAC-R-13に従う。

@@ -1,6 +1,5 @@
 function row = decodeLink(grid,r,tx)
-% §4.1.3. One decode before the four sensing methods. Same known SCI1
-% seed as the fixed release. Retain the stricter joint success separately.
+% Decode the first potential B observation slot as a link sanity check.
 if ~any(grid(:))
     % A completely silent received grid cannot convey SCI or a TB.
     bad1 = true;

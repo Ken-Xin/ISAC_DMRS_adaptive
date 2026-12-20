@@ -2,3 +2,8 @@
 /results/
 /vendor/uwicore/
 /dist/
+
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/

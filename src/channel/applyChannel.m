@@ -43,7 +43,7 @@ for k=1:numel(knots)
     previous = taps;
 end
 bw = c.rb*12*c.scsHz;
-noiseW = noisePower(c,s.q.snrDB);
+noiseW = noisePower(c);
 % Complex baseband samples occupy fs, while the specified noise is in-band.
 stream = RandStream('mt19937ar','Seed',seed);
 w = randn(stream,N,2,c.rx);
